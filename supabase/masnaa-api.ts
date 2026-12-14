@@ -13,6 +13,7 @@ const OWNER_EMAIL = Deno.env.get("MASNAA_OWNER_EMAIL") ?? "bahgat.aipowered@gmai
 const MODEL = Deno.env.get("MASNAA_MODEL") ?? "google/gemini-3.1-flash-lite";
 const FALLBACK_MODEL = "anthropic/claude-haiku-5.5";
 const DAILY_LIMIT = 15;
+const ROUTES_OPEN = (Deno.env.get("MASNAA_ROUTES_OPEN") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
 const sb = createClient(SB_URL, SERVICE, { auth: { persistSession: false } });
 
@@ -46,8 +47,21 @@ function costOf(rows: any[], route: string): Cost {
   return out;
 }
 
+const DENSITY: Record<string, number> = { print: 1.24, workshop: 1.2, factory: 0.95 };
+const SOLID_FRACTION: Record<string, number> = { print: 0.30, workshop: 1.0, factory: 0.25 };
+const MAX_VOLUME_CM3: Record<string, number> = { print: 30000, workshop: 2000000, factory: 30000 };
+// مدى كثافة منطقي لكل مسار: لو وزن الموديل برّه المدى ده، يبقى فيه غلط في الوحدات
+const DENSITY_RANGE: Record<string, [number, number]> = {
+  print: [0.10, 1.30],     // من حشو خفيف لحد PLA صلب
+  workshop: [0.05, 8.5],   // من فلين/خشب لحد صلب
+  factory: [0.10, 1.00],   // بلاستيك محقون
+};
+
+function refuse(route: string, reason: string) {
+  return { cannot_estimate: true, reason_ar: reason, route, route_label_ar: ROUTE_LABEL[route] ?? route };
+}
+
 function computeTiers(route: string, ai: any, costs: Cost) {
-  const mass = Math.max(0, Number(ai?.mass_g) || 0);
   const vol = Math.max(0, Number(ai?.volume_cm3) || 0);
   const dims = ai?.dims_cm ?? {};
   const l = Math.max(0, Number(dims.l) || 0), w = Math.max(0, Number(dims.w) || 0), h = Math.max(0, Number(dims.h) || 0);
@@ -57,31 +71,60 @@ function computeTiers(route: string, ai: any, costs: Cost) {
   let tiers: any[] = [];
   let qtyBasis = "قطعة واحدة";
 
+  // ===== ١. الوزن: من الحجم، مش من رقم الموديل =====
+  if (!(vol > 0)) {
+    return { ...refuse(route, "مقدرناش نحدد حجم القطعة من الصورة، ومن غير الحجم أي سعر يبقى تخمين.") };
+  }
+  if (vol > (MAX_VOLUME_CM3[route] ?? 30000)) {
+    const why = route === "print"
+      ? "القطعة أكبر من أي طابعة ثلاثية الأبعاد (أكبر من ٣٠ لتر). لازم تتقسم لأجزاء أو تتنفذ في ورشة/مصنع، والسعر هنا لازم ييجي من عرض حقيقي مش تقدير."
+      : "القطعة بالحجم ده أكبر من إننا نقدّرها من صورة. محتاجة عرض سعر حقيقي من ورشة أو مصنع.";
+    return { ...refuse(route, why) };
+  }
+
+  const effDensity = (DENSITY[route] ?? 1.0) * (SOLID_FRACTION[route] ?? 1.0);
+  const derivedMass = vol * effDensity;
+  const aiMass = Math.max(0, Number(ai?.mass_g) || 0);
+  const [dMin, dMax] = DENSITY_RANGE[route] ?? [0.05, 8.5];
+  const implied = aiMass > 0 ? aiMass / vol : 0;
+  let mass = derivedMass;
+  let massCorrected = false;
+  if (aiMass > 0 && implied >= dMin && implied <= dMax) {
+    mass = aiMass;                       // وزن الموديل منطقي مع الحجم → نستخدمه
+  } else if (aiMass > 0) {
+    massCorrected = true;                // وزن مستحيل فيزيائيًا → نحسبه من الحجم
+    lines.push({ label_ar: `وزن الموديل (${Math.round(aiMass)} جم) مستحيل لحجم ${Math.round(vol)} سم³، اتحسب الوزن من الحجم`, value: Math.round(mass), source: "تصحيح تلقائي" });
+  }
+  if (!(mass > 0.5) || mass > 200000) {
+    return { ...refuse(route, "الوزن المحسوب مش منطقي للقطعة دي، فمش هنطلع سعر.") };
+  }
+
   if (route === "print") {
     const g = costs.material_per_g?.value ?? 3;
     const gp = costs.material_premium_per_g?.value ?? 4;
     const min = costs.min_order?.value ?? 50;
     const sanding = costs.finishing_sanding?.value ?? 40;
     const paint = costs.finishing_paint?.value ?? 120;
-    const grams = mass > 0 ? mass : Math.max(5, vol * 1.24);
+    const grams = mass;
     const t = (mult: number, extra: number) => {
       let base = grams * mult + extra;
       if (qty >= 5) base = base * (1 - (costs.qty5_discount?.value ?? 0.1));
-      base = Math.max(base, min);
-      return base;
+      return Math.max(base, min);
     };
     const e = t(g, 0), s = t(g, sanding), p = t(gp, sanding + paint);
     lines.push(
-      { label_ar: `وزن تقديري ${Math.round(grams)} جرام × ${g} ج.م/جرام`, value: Math.round(grams * g), source: "Baseet 3D (سعر منشور)" },
-      { label_ar: `تشطيب: صنفرة ${sanding} ج.م`, value: sanding, source: "Creo 3D (سعر منشور)" },
-      { label_ar: `دهان ${paint} ج.م`, value: paint, source: "Creo 3D (سعر منشور)" },
+      { label_ar: `الحجم ${Math.round(vol)} سم³ → وزن تقديري ${Math.round(grams)} جرام (كثافة فعالة ${effDensity.toFixed(2)} جم/سم³)`, value: Math.round(grams), source: "حساب من الحجم" },
+      { label_ar: `× ${g} ج.م/جرام`, value: Math.round(grams * g), source: "Baseet 3D (سعر منشور)" },
+      { label_ar: `صنفرة ${sanding} ج.م · دهان ${paint} ج.م`, value: sanding + paint, source: "Creo 3D (سعر منشور)" },
       { label_ar: `حد أدنى للطلب ${min} ج.م`, value: min, source: "Baseet 3D (سعر منشور)" },
     );
     tiers = [
-      { id: "economy", name_ar: "اقتصادي", what_ar: "خامة PLA، طبقات أعرض، بدون تشطيب", min: money(e * 0.9), max: money(e * 1.1), note_ar: "الأنسب للقطعة اللي بتتجرب أو مش باينة" },
+      { id: "economy", name_ar: "اقتصادي", what_ar: "PLA، طبقات أعرض، بدون تشطيب", min: money(e * 0.9), max: money(e * 1.1), note_ar: "" },
       { id: "standard", name_ar: "قياسي", what_ar: "PLA/PETG، طبقات عادية، صنفرة", min: money(s * 0.9), max: money(s * 1.12), note_ar: "الاختيار الغالب" },
-      { id: "premium", name_ar: "ممتاز", what_ar: "PETG، طبقات ناعمة، صنفرة ودهان", min: money(p * 0.92), max: money(p * 1.15), note_ar: "شكل نهائي وتفاصيل أدق" },
+      { id: "premium", name_ar: "ممتاز", what_ar: "PETG، طبقات ناعمة، صنفرة ودهان", min: money(p * 0.92), max: money(p * 1.15), note_ar: "" },
     ];
+    const floor = grams * g;
+    if (e < floor * 1.0) return { ...refuse(route, "السعر المحسوب أقل من تمن الخامة نفسها، فمش منطقي.") };
   } else if (route === "workshop") {
     const hour = costs.hour_rate?.value ?? 250;
     const setup = costs.setup_fee?.value ?? 150;
@@ -89,12 +132,12 @@ function computeTiers(route: string, ai: any, costs: Cost) {
     const paint = costs.finishing_paint?.value ?? 200;
     const area = Math.max(0.02, (l * w) / 10000);
     const hours = Math.max(0.5, 0.4 * cx + area * 3 + (h > 60 ? 1 : 0));
-    const material = area * sheet * 1.15;
+    const material = Math.max(area * sheet * 1.15, (mass / 1000) * 120);
     const base = setup + material + hours * hour;
     lines.push(
-      { label_ar: `خامة ${area.toFixed(2)} م² × ${sheet} ج.م`, value: Math.round(material), source: "تقدير داخلي (محتاج عرض ورشة)" },
+      { label_ar: `خامة ${area.toFixed(2)} م² أو ${Math.round(mass)} جرام`, value: Math.round(material), source: "تقدير داخلي (محتاج عرض ورشة)" },
       { label_ar: `${hours.toFixed(1)} ساعة تشغيل × ${hour} ج.م`, value: Math.round(hours * hour), source: "تقدير داخلي (محتاج عرض ورشة)" },
-      { label_ar: `تجهيز وتشغيل الماكينة ${setup} ج.م`, value: setup, source: "تقدير داخلي" },
+      { label_ar: `تجهيز وتشغيل ${setup} ج.م`, value: setup, source: "تقدير داخلي" },
     );
     tiers = [
       { id: "economy", name_ar: "اقتصادي", what_ar: "خامة عادية، تشطيب بسيط", min: money(base * 0.95), max: money(base * 1.2), note_ar: "" },
@@ -103,22 +146,31 @@ function computeTiers(route: string, ai: any, costs: Cost) {
     ];
   } else {
     const mold = costs.mold_cost?.value ?? 65000;
-    const unit = costs.unit_cost?.value ?? 11;
+    const resinKg = costs.resin_price_kg?.value ?? 90;
+    const cycle = costs.cycle_cost?.value ?? 8;
     const moq = costs.moq?.value ?? 3000;
-    qtyBasis = `${moq} قطعة (أقل كمية اقتصادية)`;
-    const perUnit = (q: number) => mold / q + unit;
+    const runQty = Math.max(qty, moq);
+    qtyBasis = `${runQty} قطعة`;
+    const material = (mass / 1000) * resinKg;
+    const perUnit = (q: number) => mold / q + material + cycle;
     lines.push(
-      { label_ar: `اسطمبة تقديرية ${mold} ج.م`, value: mold, source: "تقدير داخلي (محتاج عرض مصنع)" },
-      { label_ar: `سعر القطعة خام ${unit} ج.م`, value: unit, source: "تقدير داخلي" },
-      { label_ar: `أقل كمية ${moq} قطعة`, value: moq, source: "تقدير داخلي" },
+      { label_ar: `وزن القطعة ${Math.round(mass)} جرام × ${resinKg} ج.م/كجم`, value: Math.round(material), source: "تقدير داخلي (محتاج عرض مصنع)" },
+      { label_ar: `اسطمبة ${mold} ج.م موزعة على ${runQty} قطعة`, value: Math.round(mold / runQty), source: "تقدير داخلي" },
+      { label_ar: `تشغيل الماكينة ${cycle} ج.م/قطعة`, value: cycle, source: "تقدير داخلي" },
     );
     tiers = [
-      { id: "economy", name_ar: "اقتصادي", what_ar: `اسطمبة بسيطة، ${moq} قطعة`, min: money(perUnit(moq) * 0.95), max: money(perUnit(moq) * 1.15), note_ar: `السعر للقطعة على كمية ${moq}` },
-      { id: "standard", name_ar: "قياسي", what_ar: `اسطمبة أفضل، ${moq} قطعة`, min: money(perUnit(moq) * 1.15), max: money(perUnit(moq) * 1.35), note_ar: "" },
-      { id: "premium", name_ar: "ممتاز", what_ar: `اسطمبة متعددة، ${moq} قطعة`, min: money(perUnit(moq) * 1.35), max: money(perUnit(moq) * 1.7), note_ar: "" },
+      { id: "economy", name_ar: "اقتصادي", what_ar: `اسطمبة بسيطة، ${runQty} قطعة`, min: money(perUnit(runQty) * 0.95), max: money(perUnit(runQty) * 1.15), note_ar: `السعر للقطعة على كمية ${runQty}` },
+      { id: "standard", name_ar: "قياسي", what_ar: `اسطمبة أفضل، ${runQty} قطعة`, min: money(perUnit(runQty) * 1.15), max: money(perUnit(runQty) * 1.35), note_ar: "" },
+      { id: "premium", name_ar: "ممتاز", what_ar: `اسطمبة متعددة، ${runQty} قطعة`, min: money(perUnit(runQty) * 1.35), max: money(perUnit(runQty) * 1.7), note_ar: "" },
     ];
   }
-  return { tiers, lines, qty_basis: qtyBasis };
+
+  // ===== حارس العقل: السعر لازم يكون منطقي مع الوزن =====
+  const cheapest = Math.min(...tiers.map((t) => t.min));
+  if (!(cheapest > 0) || cheapest > 5000000) {
+    return { ...refuse(route, "الرقم اللي طلع مش منطقي، فمش هنعرضه.") };
+  }
+  return { tiers, lines, qty_basis: qtyBasis, mass_g: Math.round(mass), mass_corrected: massCorrected };
 }
 
 // ---------- قراءة الصورة ----------
@@ -216,7 +268,25 @@ Deno.serve(async (req) => {
       ai.quantity = Number(body.quantity) || 1;
       const route = ["print", "workshop", "factory"].includes(ai.route) ? ai.route : "workshop";
       const costs = costOf(costRows ?? [], route);
-      const calc = computeTiers(route, ai, costs);
+      const calc: any = computeTiers(route, ai, costs);
+
+      if (calc.cannot_estimate) {
+        const payload = {
+          cannot_estimate: true, reason_ar: calc.reason_ar, route, route_label_ar: ROUTE_LABEL[route],
+          orders_open: ROUTES_OPEN.includes(route),
+          object_ar: ai.object_ar, summary_ar: ai.summary_ar, route_why_ar: ai.route_why_ar,
+          dims_cm: ai.dims_cm, volume_cm3: ai.volume_cm3, mass_g: ai.mass_g,
+          assumptions_ar: ai.assumptions_ar ?? [], uncertain_ar: ai.uncertain_ar,
+          lead_days: ai.lead_days, confidence: ai.confidence, model: MODEL,
+          checked_at: new Date().toISOString(),
+        };
+        const { data: row2, error: err2 } = await sb.from("masnaa_estimates").insert({
+          user_id: user.id, object_ar: ai.object_ar ?? "", route, payload,
+          image_b64: dataUrl, file_name: String(body.file_name ?? "").slice(0, 200), model: MODEL,
+        }).select("id").single();
+        if (err2) return json({ error: err2.message }, 500);
+        return json({ estimate_id: row2.id, ...payload });
+      }
 
       const payload = {
         object_ar: ai.object_ar, summary_ar: ai.summary_ar, route, route_label_ar: ROUTE_LABEL[route],
@@ -225,6 +295,8 @@ Deno.serve(async (req) => {
         complexity: ai.complexity, finishing: ai.finishing, lead_days: ai.lead_days,
         assumptions_ar: ai.assumptions_ar ?? [], uncertain_ar: ai.uncertain_ar,
         tiers: calc.tiers, cost_lines: calc.lines, qty_basis: calc.qty_basis,
+        orders_open: ROUTES_OPEN.includes(route),
+        mass_g_computed: calc.mass_g, mass_corrected: calc.mass_corrected,
         model: MODEL, checked_at: new Date().toISOString(),
       };
       const { data: row, error } = await sb.from("masnaa_estimates").insert({
@@ -240,6 +312,9 @@ Deno.serve(async (req) => {
       const { data: est } = await sb.from("masnaa_estimates").select("*").eq("id", body.estimate_id).single();
       if (!est) return json({ error: "التقدير مش موجود" }, 404);
       if (est.user_id !== user.id) return json({ error: "التقدير ده مش بتاعك" }, 403);
+      if (!ROUTES_OPEN.includes(est.route)) {
+        return json({ error: "الطلب على المسار ده مقفول مؤقتًا لحد ما نتأكد من الأرقام." }, 403);
+      }
       const tier = (est.payload?.tiers ?? []).find((t: any) => t.id === body.tier);
       if (!tier) return json({ error: "اختار مستوى الأول" }, 400);
       const name = String(body.name ?? "").trim().slice(0, 120);

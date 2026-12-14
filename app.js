@@ -198,17 +198,42 @@
     $('#rFin').textContent = r.finishing || '—';
 
     const tw = $('#rTiers'); tw.innerHTML = '';
+
+    if (r.cannot_estimate) {
+      $('#rTiers').hidden = true;
+      const box = $('#cannot');
+      box.hidden = false;
+      box.querySelector('#cannotReason').textContent = r.reason_ar || 'مقدرناش نطلّع سعر موثوق للقطعة دي.';
+      $('#calcToggle').closest('.calc').hidden = true;
+      document.querySelector('.note-band').hidden = true;
+      $('#rLead').textContent = 'محتاجة عرض حقيقي';
+      return;
+    }
+    $('#rTiers').hidden = false;
+    $('#cannot').hidden = true;
+    $('#calcToggle').closest('.calc').hidden = false;
+    document.querySelector('.note-band').hidden = false;
+
     (r.tiers || []).forEach((t, idx) => {
       const c = el('div', 'tier' + (idx === 1 ? ' mid' : ''));
       if (idx === 1) c.appendChild(el('span', 'tag', 'الأكثر طلبًا'));
-      c.appendChild(el('h3', null, esc(t.name_ar)));
+      c.appendChild(el('div', 'tier-name', esc(t.name_ar)));
+      c.appendChild(el('div', 'price-big', `${num(t.min)} – ${num(t.max)} <span>ج.م</span>`));
+      c.appendChild(el('div', 'price-basis', 'للقطعة · تقديري قبل تأكيد الورشة'));
       c.appendChild(el('div', 'what', esc(t.what_ar || '')));
-      c.appendChild(el('div', 'price', `${num(t.min)} – ${num(t.max)} <small>ج.م</small>`));
       if (t.note_ar) c.appendChild(el('div', 'note', esc(t.note_ar)));
-      const b = el('button', 'btn btn-primary', 'اختار المستوى ده');
+      const b = el('button', 'btn btn-primary btn-order');
       b.type = 'button';
-      b.onclick = () => openOrder(t);
-      c.appendChild(b);
+      if (r.orders_open === false) {
+        b.textContent = 'الطلب مقفول مؤقتًا';
+        b.disabled = true;
+        c.appendChild(b);
+        c.appendChild(el('div', 'note', 'بنراجع الأرقام على المسار ده قبل ما نقبل طلبات.'));
+      } else {
+        b.textContent = 'اطلب دلوقتي';
+        b.onclick = () => openOrder(t);
+        c.appendChild(b);
+      }
       tw.appendChild(c);
     });
     if (r.qty_basis) tw.appendChild(el('div', 'basis', 'السعر على أساس: ' + esc(r.qty_basis)));
@@ -228,18 +253,25 @@
   }
 
   // ---------- order ----------
+  function qtyNow() { return Math.max(1, Number($('#qty').value) || 1); }
+
   function openOrder(tier) {
     const r = state.estimate;
     const m = el('div', 'modal');
     m.innerHTML = `
       <div class="sheet" role="dialog" aria-modal="true">
         <h3>تأكيد الطلب</h3>
-        <p class="sum">${esc(r.object_ar)} — مستوى <b>${esc(tier.name_ar)}</b><br>${EGP(tier.min)} – ${EGP(tier.max)} <span class="tiny">(تقديري)</span></p>
+        <p class="sum">${esc(r.object_ar)} · مستوى <b>${esc(tier.name_ar)}</b></p>
+        <div class="total">
+          <div><span>سعر القطعة (تقديري)</span><b>${num(tier.min)} – ${num(tier.max)} ج.م</b></div>
+          <div><span>الكمية</span><b>${num(qtyNow())}</b></div>
+          <div class="tot"><span>الإجمالي التقديري</span><b>${num(tier.min * qtyNow())} – ${num(tier.max * qtyNow())} ج.م</b></div>
+        </div>
         <label class="field"><span>الاسم</span><input id="oName" type="text" maxlength="80" autocomplete="name"></label>
         <label class="field"><span>الموبايل</span><input id="oPhone" type="tel" maxlength="20" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel"></label>
         <label class="field"><span>ملاحظات (اختياري)</span><input id="oNotes" type="text" maxlength="300"></label>
-        <button class="btn btn-primary btn-lg" id="oSend" type="button">ابعت الطلب للورشة</button>
-        <p class="tiny">مفيش دفع دلوقتي. الورشة بتأكد السعر والمدة وبعدها نكلمك.</p>
+        <button class="btn btn-primary btn-lg" id="oSend" type="button">أكّد الطلب</button>
+        <p class="tiny"><b>مفيش دفع دلوقتي.</b> بعد التأكيد: الورشة بتسعّر القطعة نهائيًا وتأكد المدة، وبعدها بنبعتلك لينك دفع (لسه مش مفعّل) أو بنكلمك على رقمك.</p>
         <div class="err" id="oErr" hidden></div>
         <button class="btn btn-ghost btn-lg" id="oCancel" type="button" style="margin-top:8px">إلغاء</button>
       </div>`;
@@ -261,6 +293,10 @@
           <h3>وصلنا طلبك</h3>
           <p>الورشة هتراجعه وتأكد السعر النهائي، وبعدها نكلمك على <b>${esc(m.querySelector('#oPhone')?.value || '')}</b>.</p>
           <p class="tiny">رقم الطلب</p><p class="num">${esc(res.order_id)}</p>
+          <div class="next">
+            <b>اللي بعده:</b>
+            <ol><li>الورشة تراجع التصميم والسعر.</li><li>نكلمك بالسعر النهائي والمدة.</li><li>توافق، وبعدها الدفع (لسه مش مفعّل) والتنفيذ.</li></ol>
+          </div>
           <a class="btn btn-ghost btn-lg" href="orders.html">شوف طلباتي</a></div>`;
       } catch (e) {
         const er = m.querySelector('#oErr'); er.hidden = false; er.textContent = e.message;

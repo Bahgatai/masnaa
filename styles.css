@@ -175,3 +175,18 @@ table.costs td.v{font-family:var(--mono);direction:ltr;text-align:right;white-sp
   .route-box{min-width:0}
   .row-actions{flex-direction:column}
 }
+
+/* tier card: price first */
+.tier-name{font-size:12.5px;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.price-big{font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.1;direction:ltr;text-align:right;color:var(--ink)}
+.price-big span{font-size:14px;font-weight:500;color:var(--ink2);font-family:"IBM Plex Sans Arabic",sans-serif}
+.price-basis{font-size:11.5px;color:var(--muted);margin-top:-2px}
+.btn-order{margin-top:auto;justify-content:center;font-size:15px;padding:11px 16px}
+.cannot{border-color:#e8cfc0;background:#fdf7f3}
+.cannot h3{font-size:17px;margin-bottom:6px}
+.total{background:#fbf9f4;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0 14px;font-size:13.5px}
+.total>div{display:flex;justify-content:space-between;padding:4px 0}
+.total b{font-family:var(--mono);direction:ltr}
+.total .tot{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-size:14.5px}
+.next{text-align:right;background:#fbf9f4;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px}
+.next ol{margin:6px 0 0;padding-inline-start:18px}
