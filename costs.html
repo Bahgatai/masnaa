@@ -11,7 +11,7 @@
 <body>
 <header class="top"><div class="wrap top-in">
   <a class="brand" href="./"><span class="mark">م</span><span class="brand-t">مصنع<small>من الصورة للتنفيذ</small></span></a>
-  <nav class="nav"><a href="./">تصميم جديد</a><a href="orders.html">طلباتي</a><button id="authBtn" class="btn btn-ghost" type="button">ادخل بجوجل</button></nav>
+  <nav class="nav"><a href="./">تصميم جديد</a><a href="orders.html">طلباتي</a><button id="authBtn" class="btn btn-ghost" type="button">دخول</button></nav>
 </div></header>
 
 <main class="wrap" style="padding-top:34px">
@@ -27,10 +27,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="auth-common.js"></script>
 <script>
 (function(){
   const C=window.MASNAA;
-  const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'masnaa-auth'}});
+  const sb=window.sb;
   const $=s=>document.querySelector(s);
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const num=n=>Number(n||0).toLocaleString('en-US');
@@ -39,8 +40,8 @@
 
   async function boot(){
     const {data}=await sb.auth.getSession(); session=data.session;
-    $('#authBtn').textContent=session?'خروج':'ادخل بجوجل';
-    $('#authBtn').onclick=async()=>{ if(session){await sb.auth.signOut();location.reload();} else sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}}); };
+    $('#authBtn').textContent=session?'خروج':'دخول';
+    $('#authBtn').onclick=async()=>{ if(session){await sb.auth.signOut();location.reload();} else window.MasnaaStart(); };
     await load();
   }
 

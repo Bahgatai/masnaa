@@ -11,7 +11,7 @@
 <body>
 <header class="top"><div class="wrap top-in">
   <a class="brand" href="./"><span class="mark">م</span><span class="brand-t">مصنع<small>من الصورة للتنفيذ</small></span></a>
-  <nav class="nav"><a href="./">تصميم جديد</a><a href="costs.html">إزاي بنحسب</a><button id="authBtn" class="btn btn-ghost" type="button">ادخل بجوجل</button></nav>
+  <nav class="nav"><a href="./">تصميم جديد</a><a href="costs.html">إزاي بنحسب</a><button id="authBtn" class="btn btn-ghost" type="button">دخول</button></nav>
 </div></header>
 
 <main class="wrap" style="padding-top:34px;min-height:60vh">
@@ -28,10 +28,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="auth-common.js"></script>
 <script>
 (function(){
   const C=window.MASNAA;
-  const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'masnaa-auth'}});
+  const sb=window.sb;
   const $=s=>document.querySelector(s);
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const num=n=>Number(n||0).toLocaleString('en-US');
@@ -40,13 +41,13 @@
 
   async function boot(){
     const {data}=await sb.auth.getSession(); session=data.session;
-    $('#authBtn').textContent=session?'خروج':'ادخل بجوجل';
+    $('#authBtn').textContent=session?'خروج':'دخول';
     $('#authBtn').onclick=async()=>{ if(session){await sb.auth.signOut();location.reload();} else login(); };
-    $('#loginBtn').onclick=login;
+    $('#loginBtn').onclick=()=>window.MasnaaStart();
     if(!session){ $('#gate').hidden=false; return; }
     load();
   }
-  async function login(){ await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}}); }
+  async function login(){ window.MasnaaStart(); }
 
   async function load(){
     const r=await fetch(C.api,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token,apikey:C.supabaseKey},body:JSON.stringify({action:'orders'})});

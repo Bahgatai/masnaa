@@ -1,6 +1,6 @@
 (function () {
   const C = window.MASNAA;
-  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'masnaa-auth' } });
+  const sb = window.sb;
   const $ = (s) => document.querySelector(s);
   const el = (t, cls, html) => { const e = document.createElement(t); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +18,7 @@
   }
   function renderAuth() {
     const on = !!state.session;
-    $('#authBtn').textContent = on ? 'خروج' : 'ادخل بجوجل';
+    $('#authBtn').textContent = on ? 'خروج' : 'دخول';
     $('#authBtn').onclick = async () => {
       if (on) { await sb.auth.signOut(); location.reload(); }
       else login();
@@ -27,13 +27,7 @@
     $('#uploadPanel').hidden = !on;
     if (on) $('#who').textContent = state.session.user.email || '';
   }
-  async function login() {
-    const { error } = await sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
-    });
-    if (error) alert('تعذر الدخول بجوجل: ' + error.message);
-  }
+  async function login() { window.MasnaaStart(); }
   $('#loginBtn').onclick = login;
 
   // ---------- upload ----------
