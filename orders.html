@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>طلباتي — مصنع</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="./"><span class="mark">م</span><span class="brand-t">مصنع<small>من الصورة للتنفيذ</small></span></a>
+  <nav class="nav"><a href="./">تصميم جديد</a><a href="costs.html">إزاي بنحسب</a><button id="authBtn" class="btn btn-ghost" type="button">ادخل بجوجل</button></nav>
+</div></header>
+
+<main class="wrap" style="padding-top:34px;min-height:60vh">
+  <h1 style="font-size:26px">الطلبات</h1>
+  <p class="muted" id="sub">كل طلب بيتسجل هنا، والسعر النهائي بيتأكد من الورشة قبل التنفيذ.</p>
+  <div id="gate" class="card gate" hidden>
+    <h2>سجّل دخولك عشان تشوف طلباتك</h2>
+    <button id="loginBtn" class="btn btn-primary" type="button">الدخول بجوجل</button>
+  </div>
+  <div id="list" style="margin-top:18px"></div>
+</main>
+
+<footer class="foot"><div class="wrap foot-in"><span>مصنع — مهم.vip</span><span class="dot">·</span><a href="costs.html">جدول التكلفة</a><span class="dot">·</span><span class="tiny">الأسعار تقديرية وبتتأكد من الورشة قبل التنفيذ.</span></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+(function(){
+  const C=window.MASNAA;
+  const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'masnaa-auth'}});
+  const $=s=>document.querySelector(s);
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const num=n=>Number(n||0).toLocaleString('en-US');
+  const ST={pending_workshop:'مستني تأكيد الورشة',quoted:'اتسعّر',confirmed:'متأكد',done:'خلص',cancelled:'ملغي'};
+  let session=null;
+
+  async function boot(){
+    const {data}=await sb.auth.getSession(); session=data.session;
+    $('#authBtn').textContent=session?'خروج':'ادخل بجوجل';
+    $('#authBtn').onclick=async()=>{ if(session){await sb.auth.signOut();location.reload();} else login(); };
+    $('#loginBtn').onclick=login;
+    if(!session){ $('#gate').hidden=false; return; }
+    load();
+  }
+  async function login(){ await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}}); }
+
+  async function load(){
+    const r=await fetch(C.api,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token,apikey:C.supabaseKey},body:JSON.stringify({action:'orders'})});
+    const j=await r.json().catch(()=>({}));
+    const box=$('#list');
+    if(!r.ok){ box.innerHTML='<div class="empty">'+esc(j.error||'حصلت مشكلة')+'</div>'; return; }
+    if(j.owner){ $('#sub').textContent='انت شايف كل الطلبات (حساب صاحب المنتج).'; }
+    if(!j.orders.length){ box.innerHTML='<div class="empty">مفيش طلبات لسه. <a class="link" href="./">ارفع تصميم</a></div>'; return; }
+    box.innerHTML=j.orders.map(o=>{
+      const d=new Date(o.created_at);
+      const dt=d.toLocaleDateString('ar-EG',{day:'numeric',month:'long'})+' · '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+      return `<div class="ord">
+        <div class="ord-h"><b>${esc(o.payload?.object_ar||'طلب')}</b><span class="badge ${o.status==='done'?'done':''}">${esc(ST[o.status]||o.status)}</span></div>
+        <div class="ord-m">
+          <span>مستوى ${esc(o.tier_name||o.tier)}</span>
+          <span>${num(o.price_min)} – ${num(o.price_max)} ج.م <b style="font-weight:400">(تقديري)</b></span>
+          <span>الكمية ${num(o.quantity)}</span>
+          <span>${esc(dt)}</span>
+        </div>
+        ${j.owner?`<div class="ord-m"><span>${esc(o.customer_name)}</span><span dir="ltr">${esc(o.phone)}</span><span>${esc(o.email||'')}</span></div>`:''}
+        ${o.notes?`<div class="ord-m"><span>ملاحظات: ${esc(o.notes)}</span></div>`:''}
+        <div class="ord-m"><span class="tiny">رقم الطلب: ${esc(o.id)}</span></div>
+      </div>`;
+    }).join('');
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مصنع — من صورة أو تصميم… للمصنع اللي ينفّذه</title>
+<meta name="description" content="ارفع صورة أو تصميم، ونقراها ونقولك المسار الأنسب للتنفيذ ومدة تقريبية ونطاق سعر بثلاث مستويات. السعر النهائي بتأكده الورشة قبل أي طلب.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="./">
+      <span class="mark" aria-hidden="true">م</span>
+      <span class="brand-t">مصنع<small>من الصورة للتنفيذ</small></span>
+    </a>
+    <nav class="nav">
+      <a href="costs.html">إزاي بنحسب</a>
+      <a href="orders.html">طلباتي</a>
+      <button id="authBtn" class="btn btn-ghost" type="button">ادخل بجوجل</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <h1>عندك فكرة أو صورة أو تصميم؟<br><span class="hl">اعرف يتنفّذ إزاي وبكام</span> قبل ما تدور على ورشة.</h1>
+    <p class="lede">ارفع صورة للحاجة أو لرسمها، والذكاء الاصطناعي يقراها ويقولك: هي إيه، تتنفّذ بطباعة ثلاثية الأبعاد ولا ورشة ولا مصنع، وليه، ومدة تقريبية، ونطاق سعر بثلاث مستويات جودة.</p>
+    <ul class="steps">
+      <li><b>١</b> ارفع صورة أو PDF للتصميم</li>
+      <li><b>٢</b> نقرا القطعة ونحدد المسار</li>
+      <li><b>٣</b> تختار المستوى وتطلب — والورشة تأكد السعر</li>
+    </ul>
+  </section>
+
+  <section id="authGate" class="card gate" hidden>
+    <h2>سجّل دخولك الأول</h2>
+    <p>عشان نحفظ قراءاتك وطلباتك ونرجعلها في أي وقت.</p>
+    <button id="loginBtn" class="btn btn-primary" type="button">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-2.8-.4-4H24v7.6h12c-.2 2-1.5 5-4.4 7l6.7 5.2c4-3.7 6.8-9.1 6.8-15.8z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-6.9-5.4c-1.9 1.3-4.4 2.2-7.6 2.2-5.8 0-10.7-3.8-12.5-9.1l-7.1 5.5C7.9 41 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.5 28.4c-.5-1.4-.8-2.9-.8-4.4s.3-3 .8-4.4l-7.1-5.5C2.9 17.1 2 20.4 2 24s.9 6.9 2.4 9.9l7.1-5.5z"/><path fill="#EA4335" d="M24 10.2c4.1 0 6.9 1.8 8.5 3.3l6.2-6C34.9 4.1 29.9 2 24 2 15.4 2 7.9 7 4.4 14.1l7.1 5.5C13.3 14 18.2 10.2 24 10.2z"/></svg>
+      الدخول بجوجل
+    </button>
+    <p class="tiny">بنستخدم حساب جوجل عشان نحفظ طلباتك. مش بنبعت إيميلات لحد من غير علمك.</p>
+  </section>
+
+  <section id="uploadPanel" class="card" hidden>
+    <div class="card-h">
+      <h2>١. ارفع التصميم</h2>
+      <span class="who" id="who"></span>
+    </div>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="ارفع صورة أو ملف">
+      <input type="file" id="file" accept="image/*,application/pdf" hidden>
+      <div class="drop-in" id="dropIdle">
+        <div class="drop-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke-linecap="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke-linecap="round"/></svg>
+        </div>
+        <b>اسحب الصورة هنا أو اضغط للاختيار</b>
+        <span>صورة للمنتج، سكتش، أو رسم هندسي — JPG أو PNG أو PDF (صفحة أولى)</span>
+      </div>
+      <div class="drop-prev" id="dropPrev" hidden>
+        <img id="prevImg" alt="معاينة التصميم">
+        <div class="prev-meta"><span id="prevName"></span><button type="button" id="clearBtn" class="link">غيّر الملف</button></div>
+      </div>
+    </div>
+
+    <div class="row2">
+      <label class="field">
+        <span>الكمية المطلوبة (اختياري)</span>
+        <input id="qty" type="number" min="1" max="100000" value="1" inputmode="numeric">
+      </label>
+      <label class="field grow">
+        <span>ملاحظات للورشة (اختياري)</span>
+        <input id="note" type="text" maxlength="300" placeholder="مثال: خامة معينة، مقاس، لون، استخدام القطعة">
+      </label>
+    </div>
+
+    <button id="goBtn" class="btn btn-primary btn-lg" type="button" disabled>اقرا التصميم وطلّع التقدير</button>
+    <p class="tiny">القراءة بتاخد من ١٠ لـ ٣٠ ثانية. التقدير مش عرض سعر نهائي.</p>
+  </section>
+
+  <section id="loading" class="card load" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <div>
+      <b id="loadTitle">بنقرا التصميم…</b>
+      <p class="tiny" id="loadSub">بنحدد القطعة والمسار المناسب.</p>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <div class="card res-head">
+      <div class="res-top">
+        <div>
+          <span class="eyebrow">اللي شفناه في التصميم</span>
+          <h2 id="rObject">—</h2>
+          <p id="rSummary" class="muted">—</p>
+        </div>
+        <div class="route-box">
+          <span class="eyebrow">المسار المقترح</span>
+          <div id="rRoute" class="route-chip">—</div>
+          <div id="rConf" class="conf"></div>
+        </div>
+      </div>
+      <p id="rWhy" class="why"></p>
+      <div class="facts">
+        <div class="fact"><span>مدة تقريبية</span><b id="rLead">—</b></div>
+        <div class="fact"><span>الخامة المقترحة</span><b id="rMat">—</b></div>
+        <div class="fact"><span>الأبعاد التقديرية</span><b id="rDims">—</b></div>
+        <div class="fact"><span>التشطيب</span><b id="rFin">—</b></div>
+      </div>
+    </div>
+
+    <div class="tiers" id="rTiers"></div>
+
+    <div class="card calc">
+      <button class="calc-h" id="calcToggle" type="button" aria-expanded="false">
+        <span>إزاي طلع الرقم ده؟</span><span class="caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="calc-b" id="calcBody" hidden>
+        <ul id="rLines" class="lines"></ul>
+        <p class="tiny">الأرقام دي من جدول تكلفة <a href="costs.html">معلن على الموقع</a>، وكل رقم مكتوب جنبه مصدره أو إنه تقدير داخلي.</p>
+      </div>
+    </div>
+
+    <div class="note-band">
+      <b>مهم:</b> ده <u>تقدير مبدئي</u> مبني على قراءة الصورة. <b>السعر النهائي بتأكده الورشة قبل أي طلب</b>، وممكن يتغير حسب المقاسات والخامة والتشطيب الفعلي.
+    </div>
+
+    <div class="card assump" id="rAssump" hidden>
+      <h3>افتراضات وحاجات مش باينة</h3>
+      <ul id="rAssumpList"></ul>
+    </div>
+
+    <div class="row-actions">
+      <button id="againBtn" class="btn btn-ghost" type="button">ارفع تصميم تاني</button>
+      <a class="btn btn-ghost" href="orders.html">طلباتي</a>
+    </div>
+  </section>
+
+  <section class="how">
+    <h2>مصنع بيعمل إيه بالظبط</h2>
+    <div class="how-g">
+      <div><b>قراءة التصميم</b><p>موديل رؤية بيبص على الصورة أو الرسم ويقول القطعة إيه، مقاساتها التقريبية، وأفضل طريقة لتنفيذها في مصر.</p></div>
+      <div><b>مسار واحد واضح</b><p>طباعة ثلاثية الأبعاد للقطع الصغيرة والمعقدة، ورشة للنجارة والحدادة والأكريليك، مصنع للكميات والاسطمبات.</p></div>
+      <div><b>سعر من جدول، مش من الخيال</b><p>بنحسب من أسعار منشورة ومعلنة على الموقع، وبعدها الورشة تأكد الرقم النهائي قبل التنفيذ.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span>مصنع — مهم.vip</span>
+    <span class="dot">·</span>
+    <a href="costs.html">جدول التكلفة ومصادره</a>
+    <span class="dot">·</span>
+    <a href="orders.html">طلباتي</a>
+    <span class="dot">·</span>
+    <span class="tiny">الأسعار تقديرية وبتتأكد من الورشة قبل التنفيذ.</span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
