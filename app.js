@@ -48,35 +48,29 @@
   async function takeFile(f) {
     if (f.size > 25 * 1024 * 1024) { alert('الملف أكبر من ٢٥ ميجا. قلّله وحاول تاني.'); return; }
     state.fileName = f.name;
+    const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    const isImg = (f.type && f.type.indexOf('image/') === 0) || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(f.name);
+    if (!isPdf && !isImg) { alert('الملف لازم يكون صورة أو PDF.'); return; }
     try {
-      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-      const isImg = (f.type && f.type.indexOf('image/') === 0) || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(f.name);
+      let dataUrl;
       if (isPdf) {
-        state.dataUrl = await pdfToImage(f);
-      } else if (isImg) {
-        state.dataUrl = await shrink(f);
-      } else { alert('الملف لازم يكون صورة أو PDF.'); return; }
+        dataUrl = await pdfToImage(f);
+      } else {
+        dataUrl = await readAsDataUrl(f);
+        if (dataUrl.length > 4500000) {
+          try { dataUrl = await shrink(f); } catch (e) { /* نحتفظ بالأصل */ }
+        }
+      }
+      if (!/^data:image\//.test(dataUrl)) { alert('مقدرناش نقرا الملف ده. جرب صورة JPG أو PNG.'); return; }
+      if (dataUrl.length > 6200000) { alert('الصورة كبيرة. صغّرها شوية وحاول تاني.'); return; }
+      state.dataUrl = dataUrl;
       $('#prevImg').src = state.dataUrl;
       $('#prevName').textContent = f.name;
       $('#dropIdle').hidden = true; $('#dropPrev').hidden = false;
       $('#goBtn').disabled = false;
     } catch (e) {
       console.error(e);
-      try {
-        state.dataUrl = await readAsDataUrl(f);
-        if (!/^data:image\//.test(state.dataUrl) || state.dataUrl.length > 6000000) {
-          state.dataUrl = null;
-          alert('الملف كبير أو مش صورة. جرّب صورة JPG أو PNG أصغر من ٤ ميجا.');
-          return;
-        }
-        $('#prevImg').src = state.dataUrl;
-        $('#prevName').textContent = f.name;
-        $('#dropIdle').hidden = true; $('#dropPrev').hidden = false;
-        $('#goBtn').disabled = false;
-      } catch (e2) {
-        console.error(e2);
-        alert('مقدرناش نقرا الملف ده. جرب صورة JPG أو PNG.');
-      }
+      alert('مقدرناش نقرا الملف ده. جرب صورة JPG أو PNG.');
     }
   }
 
