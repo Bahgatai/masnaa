@@ -49,9 +49,11 @@
     if (f.size > 25 * 1024 * 1024) { alert('الملف أكبر من ٢٥ ميجا. قلّله وحاول تاني.'); return; }
     state.fileName = f.name;
     try {
-      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      const isImg = (f.type && f.type.indexOf('image/') === 0) || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(f.name);
+      if (isPdf) {
         state.dataUrl = await pdfToImage(f);
-      } else if (f.type.startsWith('image/')) {
+      } else if (isImg) {
         state.dataUrl = await shrink(f);
       } else { alert('الملف لازم يكون صورة أو PDF.'); return; }
       $('#prevImg').src = state.dataUrl;
