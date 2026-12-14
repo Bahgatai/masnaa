@@ -250,5 +250,6 @@
     };
   }
 
+  window.__renderResult = renderResult;
   initAuth();
 })();
