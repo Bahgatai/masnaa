@@ -178,7 +178,7 @@ table.costs td.v{font-family:var(--mono);direction:ltr;text-align:right;white-sp
 
 /* tier card: price first */
 .tier-name{font-size:12.5px;letter-spacing:.06em;color:var(--muted);font-weight:600}
-.price-big{font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.1;direction:ltr;text-align:right;color:var(--ink)}
+.price-big{white-space:nowrap;font-family:var(--mono);font-size:27px;font-weight:700;letter-spacing:-.03em;line-height:1.1;direction:ltr;text-align:right;color:var(--ink)}
 .price-big span{font-size:14px;font-weight:500;color:var(--ink2);font-family:"IBM Plex Sans Arabic",sans-serif}
 .price-basis{font-size:11.5px;color:var(--muted);margin-top:-2px}
 .btn-order{margin-top:auto;justify-content:center;font-size:15px;padding:11px 16px}

@@ -276,6 +276,7 @@ Deno.serve(async (req) => {
           orders_open: ROUTES_OPEN.includes(route),
           object_ar: ai.object_ar, summary_ar: ai.summary_ar, route_why_ar: ai.route_why_ar,
           dims_cm: ai.dims_cm, volume_cm3: ai.volume_cm3, mass_g: ai.mass_g,
+          material: ai.material, finishing: ai.finishing, complexity: ai.complexity,
           assumptions_ar: ai.assumptions_ar ?? [], uncertain_ar: ai.uncertain_ar,
           lead_days: ai.lead_days, confidence: ai.confidence, model: MODEL,
           checked_at: new Date().toISOString(),
