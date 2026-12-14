@@ -167,6 +167,16 @@ async function vision(model: string, dataUrl: string, note: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
+    const body = await req.json().catch(() => ({}));
+    const action = body.action;
+
+    // جدول التكلفة معلن للجميع
+    if (action === "costs") {
+      const { data, error } = await sb.from("masnaa_costs").select("*").order("route").order("key");
+      if (error) return json({ error: error.message }, 500);
+      return json({ costs: data });
+    }
+
     const auth = req.headers.get("authorization") ?? "";
     const token = auth.replace(/^Bearer\s+/i, "");
     const { data: userRes } = await sb.auth.getUser(token);
@@ -174,17 +184,8 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "محتاج تسجيل دخول الأول" }, 401);
     const isOwner = (user.email ?? "").toLowerCase() === OWNER_EMAIL.toLowerCase();
 
-    const body = await req.json().catch(() => ({}));
-    const action = body.action;
-
     if (action === "me") {
       return json({ user: { email: user.email, id: user.id }, owner: isOwner, pay_enabled: EASYKASH_ENABLED });
-    }
-
-    if (action === "costs") {
-      const { data, error } = await sb.from("masnaa_costs").select("*").order("route").order("key");
-      if (error) return json({ error: error.message }, 500);
-      return json({ costs: data });
     }
 
     if (action === "save_cost") {
