@@ -62,8 +62,31 @@
       $('#goBtn').disabled = false;
     } catch (e) {
       console.error(e);
-      alert('مقدرناش نقرا الملف ده. جرب صورة JPG أو PNG.');
+      try {
+        state.dataUrl = await readAsDataUrl(f);
+        if (!/^data:image\//.test(state.dataUrl) || state.dataUrl.length > 6000000) {
+          state.dataUrl = null;
+          alert('الملف كبير أو مش صورة. جرّب صورة JPG أو PNG أصغر من ٤ ميجا.');
+          return;
+        }
+        $('#prevImg').src = state.dataUrl;
+        $('#prevName').textContent = f.name;
+        $('#dropIdle').hidden = true; $('#dropPrev').hidden = false;
+        $('#goBtn').disabled = false;
+      } catch (e2) {
+        console.error(e2);
+        alert('مقدرناش نقرا الملف ده. جرب صورة JPG أو PNG.');
+      }
     }
+  }
+
+  function readAsDataUrl(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result));
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
   }
 
   function shrink(file, max = 1400) {
