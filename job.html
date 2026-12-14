@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ملف ورشة — مصنع</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=8">
+<style>
+  .sheet-wrap{max-width:820px;margin:0 auto}
+  .job{background:#fff;border:1px solid var(--line);border-radius:12px;padding:26px}
+  .job h1{font-size:22px;margin-bottom:2px}
+  .job .sub{font-size:12.5px;color:var(--muted);margin-bottom:18px}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:14px;margin:14px 0}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0}
+  .job img.design{max-width:100%;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+  .job .price{font-family:var(--mono);font-size:24px;font-weight:700;direction:ltr;text-align:right}
+  .mailbox{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+  .mailbox b{font-size:14px}
+  .mailbox a{color:var(--rust);font-size:13px;text-decoration:underline}
+  textarea.rfq{width:100%;min-height:190px;font:inherit;font-size:13px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fbf9f4;direction:rtl}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  @media print{.top,.foot,.no-print{display:none!important}body{background:#fff}.job{border:0;padding:0}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="./"><span class="mark">م</span><span class="brand-t">مصنع<small>من الصورة للتنفيذ</small></span></a>
+  <nav class="nav"><a href="./">تصميم جديد</a><a href="orders.html">الطلبات</a><button id="authBtn" class="btn btn-ghost" type="button">دخول</button></nav>
+</div></header>
+
+<main class="wrap" style="padding:28px 0 40px">
+  <div id="gate" class="card gate" hidden>
+    <h2>سجّل دخولك عشان تفتح ملف الورشة</h2>
+    <button id="loginBtn" class="btn btn-primary" type="button">دخول</button>
+  </div>
+  <div id="body" class="sheet-wrap" hidden></div>
+</main>
+
+<footer class="foot"><div class="wrap foot-in"><span>مصنع — مهم.vip</span><span class="dot">·</span><a href="orders.html">الطلبات</a></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=8"></script>
+<script src="auth-common.js?v=8"></script>
+<script>
+(function(){
+  const C=window.MASNAA; const sb=window.sb;
+  const $=s=>document.querySelector(s);
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const num=n=>Number(n||0).toLocaleString('en-US');
+  const id=new URLSearchParams(location.search).get('id');
+
+  async function boot(){
+    const {data}=await sb.auth.getSession();
+    $('#authBtn').textContent=data.session?'خروج':'دخول';
+    $('#authBtn').onclick=async()=>{ if(data.session){await sb.auth.signOut();location.reload();} else window.MasnaaStart(); };
+    $('#loginBtn').onclick=()=>window.MasnaaStart();
+    if(!data.session){ $('#gate').hidden=false; return; }
+    if(!id){ $('#body').hidden=false; $('#body').innerHTML='<div class="empty">مفيش رقم طلب في الرابط.</div>'; return; }
+    load(data.session.access_token);
+  }
+
+  async function load(tok){
+    const r=await fetch(C.api,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok,apikey:C.supabaseKey},body:JSON.stringify({action:'job',order_id:id})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){ $('#body').hidden=false; $('#body').innerHTML='<div class="card empty">'+esc(j.error||'حصلت مشكلة')+'</div>'; return; }
+    render(j);
+  }
+
+  function render(j){
+    const o=j.order, p=j.part, d=p.dims_cm||{};
+    const subject='طلب تسعير — '+(p.object_ar||'قطعة')+' — '+o.id.slice(0,8);
+    const body=j.text+'\n\n(التصميم مرفق في صفحة الطلب)';
+    const mailto=w=>'mailto:'+w.email+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+    $('#body').innerHTML=`
+      <div class="job">
+        <h1>ملف ورشة</h1>
+        <div class="sub">مصنع · مهم.vip — رقم الطلب ${esc(o.id)}</div>
+
+        <dl class="kv">
+          <dt>القطعة</dt><dd><b>${esc(p.object_ar||'—')}</b></dd>
+          <dt>الوصف</dt><dd>${esc(p.summary_ar||'—')}</dd>
+          <dt>المقاسات التقديرية</dt><dd>${num(d.l)} × ${num(d.w)} × ${num(d.h)} سم</dd>
+          <dt>الحجم</dt><dd>${num(p.volume_cm3)} سم³ · الوزن التقديري ${num(p.mass_g)} جرام</dd>
+          <dt>الخامة المقترحة</dt><dd>${esc(p.material||'—')}</dd>
+          <dt>التشطيب</dt><dd>${esc(p.finishing||'—')}</dd>
+          <dt>الكمية</dt><dd>${num(o.quantity)}</dd>
+          <dt>المستوى</dt><dd>${esc(o.tier)}</dd>
+          <dt>نطاق السعر (تقديري)</dt><dd><span class="price">${num(o.price_min)} – ${num(o.price_max)} ج.م</span> للقطعة</dd>
+          <dt>ملاحظات العميل</dt><dd>${esc(o.notes||'—')}</dd>
+          <dt>العميل</dt><dd>${esc(o.customer_name)} · <span dir="ltr">${esc(o.phone)}</span></dd>
+          <dt>تاريخ الطلب</dt><dd>${new Date(o.created_at).toLocaleString('ar-EG')}</dd>
+        </dl>
+
+        ${j.image?`<div><div class="tiny">التصميم المرفق</div><img class="design" src="${j.image}" alt="التصميم"></div>`:''}
+
+        <div class="no-print" style="margin-top:22px">
+          <h3 style="font-size:15px;margin-bottom:8px">الورش اللي عندنا إيميلاتهم</h3>
+          ${j.workshops.map(w=>`<div class="mailbox"><b>${esc(w.name)}</b><span dir="ltr" class="tiny">${esc(w.email)}</span><a href="${mailto(w)}">افتح رسالة جاهزة في برنامج الإيميل</a></div>`).join('')}
+          <p class="hint">الرابط بيفتح رسالة مكتوبة جاهزة في برنامج الإيميل بتاعك — مفيش حاجة بتتبعت لوحدها. راجعها وابعت.</p>
+
+          <h3 style="font-size:15px;margin:18px 0 8px">نص الطلب (للواتساب أو الإيميل)</h3>
+          <textarea class="rfq" id="rfq" readonly>${esc(j.text)}</textarea>
+          <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
+            <button class="btn btn-primary" id="copyBtn" type="button">انسخ النص</button>
+            <button class="btn btn-ghost" id="printBtn" type="button">اطبع الملف</button>
+          </div>
+        </div>
+      </div>`;
+    $('#body').hidden=false;
+    $('#copyBtn').onclick=async()=>{ try{ await navigator.clipboard.writeText($('#rfq').value); $('#copyBtn').textContent='اتنسخ'; setTimeout(()=>$('#copyBtn').textContent='انسخ النص',1500);}catch(e){ $('#rfq').select(); } };
+    $('#printBtn').onclick=()=>window.print();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

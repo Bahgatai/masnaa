@@ -13,6 +13,12 @@ const OWNER_EMAIL = Deno.env.get("MASNAA_OWNER_EMAIL") ?? "bahgat.aipowered@gmai
 const MODEL = Deno.env.get("MASNAA_MODEL") ?? "google/gemini-3.1-flash-lite";
 const FALLBACK_MODEL = "anthropic/claude-haiku-5.5";
 const DAILY_LIMIT = 15;
+const WORKSHOPS = [
+  { name: "Aqua Art", email: "info@aquaart.online" },
+  { name: "The Task", email: "info@thetask-eg.com" },
+  { name: "Alpha Fiberglass", email: "info@alphafiberglass.com" },
+];
+
 const ROUTES_OPEN = (Deno.env.get("MASNAA_ROUTES_OPEN") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
 const sb = createClient(SB_URL, SERVICE, { auth: { persistSession: false } });
@@ -341,6 +347,50 @@ Deno.serve(async (req) => {
       const { data, error } = await q;
       if (error) return json({ error: error.message }, 500);
       return json({ orders: data, owner: isOwner });
+    }
+
+    if (action === "job") {
+      if (!isOwner) return json({ error: "ملف الورشة لصاحب الحساب بس" }, 403);
+      const { data: ord } = await sb.from("masnaa_orders").select("*").eq("id", body.order_id).single();
+      if (!ord) return json({ error: "الطلب مش موجود" }, 404);
+      const { data: est } = await sb.from("masnaa_estimates").select("payload,image_b64").eq("id", ord.estimate_id).single();
+      const p = est?.payload ?? {};
+      const dims = p.dims_cm ?? {};
+      const lines = [
+        `ملف ورشة — مصنع`,
+        `رقم الطلب: ${ord.id}`,
+        `التاريخ: ${new Date(ord.created_at).toISOString().slice(0, 10)}`,
+        ``,
+        `القطعة: ${p.object_ar ?? "—"}`,
+        `الوصف: ${p.summary_ar ?? "—"}`,
+        `المقاسات التقديرية: ${dims.l ?? "?"} × ${dims.w ?? "?"} × ${dims.h ?? "?"} سم`,
+        `الحجم التقديري: ${p.volume_cm3 ?? "?"} سم³`,
+        `الخامة المقترحة: ${p.material ?? "—"}`,
+        `التشطيب: ${p.finishing ?? "—"}`,
+        `الكمية: ${ord.quantity}`,
+        `المستوى: ${ord.tier_name ?? ord.tier}`,
+        `نطاق السعر التقديري: ${ord.price_min}–${ord.price_max} ج.م للقطعة`,
+        `ملاحظات العميل: ${ord.notes || "—"}`,
+        ``,
+        `المطلوب من الورشة: تأكيد السعر النهائي للقطعة والمدة، وأي تعديل في المقاسات أو الخامة.`,
+        `المرجع عند الرد: ${ord.id}`,
+      ];
+      return json({
+        order: {
+          id: ord.id, created_at: ord.created_at, customer_name: ord.customer_name,
+          phone: ord.phone, email: ord.email, notes: ord.notes, quantity: ord.quantity,
+          tier: ord.tier_name ?? ord.tier, route: ord.route,
+          price_min: ord.price_min, price_max: ord.price_max, status: ord.status,
+        },
+        part: {
+          object_ar: p.object_ar, summary_ar: p.summary_ar, material: p.material,
+          finishing: p.finishing, dims_cm: dims, volume_cm3: p.volume_cm3,
+          mass_g: p.mass_g, lead_days: p.lead_days, assumptions_ar: p.assumptions_ar ?? [],
+        },
+        image: est?.image_b64 ?? null,
+        workshops: WORKSHOPS,
+        text: lines.join("\n"),
+      });
     }
 
     if (action === "pay") {

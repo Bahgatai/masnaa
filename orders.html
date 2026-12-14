@@ -27,8 +27,8 @@
 <footer class="foot"><div class="wrap foot-in"><span>مصنع — مهم.vip</span><span class="dot">·</span><a href="costs.html">جدول التكلفة</a><span class="dot">·</span><span class="tiny">الأسعار تقديرية وبتتأكد من الورشة قبل التنفيذ.</span></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=7"></script>
-<script src="auth-common.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="auth-common.js?v=8"></script>
 <script>
 (function(){
   const C=window.MASNAA;
@@ -69,7 +69,10 @@
         </div>
         ${j.owner?`<div class="ord-m"><span>${esc(o.customer_name)}</span><span dir="ltr">${esc(o.phone)}</span><span>${esc(o.email||'')}</span></div>`:''}
         ${o.notes?`<div class="ord-m"><span>ملاحظات: ${esc(o.notes)}</span></div>`:''}
-        <div class="ord-m"><span class="tiny">رقم الطلب: ${esc(o.id)}</span></div>
+        <div class="ord-m" style="align-items:center">
+          <span class="tiny">رقم الطلب: ${esc(o.id)}</span>
+          ${j.owner?`<a class="btn btn-ghost" style="padding:5px 12px;font-size:13px" href="job.html?id=${esc(o.id)}">ملف الورشة</a>`:''}
+        </div>
       </div>`;
     }).join('');
   }
